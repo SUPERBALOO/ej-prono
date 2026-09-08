@@ -40,6 +40,24 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Une preference d'actualites est liee au compte. Lorsqu'un
+    // nouvel appareil est enregistre, il doit heriter du choix deja
+    // active sur les autres appareils du meme utilisateur.
+    const { data: existingSubscriptions, error: preferenceError } =
+      await supabase
+        .from("push_subscriptions")
+        .select("news_enabled")
+        .eq("user_id", user.id)
+        .eq("enabled", true);
+
+    if (preferenceError) {
+      throw preferenceError;
+    }
+
+    const newsEnabled = (existingSubscriptions || []).some(
+      (row) => row.news_enabled === true
+    );
+
     const { error } = await supabase
       .from("push_subscriptions")
       .upsert(
@@ -48,6 +66,7 @@ export async function POST(req: NextRequest) {
           endpoint: subscription.endpoint,
           subscription,
           enabled: true,
+          news_enabled: newsEnabled,
           updated_at: new Date().toISOString(),
         },
         {

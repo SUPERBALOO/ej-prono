@@ -210,8 +210,7 @@ export default function PushReminderButton({
         type="button"
         onClick={activerNotificationsRappel}
         disabled={
-          loading ||
-          notificationPermission === "granted"
+          loading
         }
         className="
           w-full
@@ -229,7 +228,7 @@ export default function PushReminderButton({
         "
       >
         {notificationPermission === "granted"
-          ? "Rappels actives"
+          ? "Reactiver sur cet appareil"
           : loading
           ? "Activation..."
           : compact
