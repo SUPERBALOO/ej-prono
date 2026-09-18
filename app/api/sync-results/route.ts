@@ -23,6 +23,7 @@ const UPCOMING_WINDOW_HOURS = 3;
 const RECENT_WINDOW_HOURS = 6;
 const FULL_RECENT_DAYS = 7;
 const AUTO_IMPORT_INTERVAL_MINUTES = 15;
+let syncInProgress = false;
 
 function hoursFromNow(hours: number) {
   return new Date(
@@ -69,6 +70,18 @@ function getApiFootballStatus(status?: string | null) {
 }
 
 function getMatchProvider(match: any) {
+  const numericMatchId = Number(match.api_match_id);
+
+  // Les anciennes rencontres Football-Data conservent leurs IDs meme
+  // si la competition utilise ensuite API-Football pour les classements.
+  if (
+    Number.isFinite(numericMatchId) &&
+    numericMatchId > 0 &&
+    numericMatchId < 1_000_000
+  ) {
+    return "football-data";
+  }
+
   return (
     match.competition?.api_provider ||
     match.competitions?.api_provider ||
@@ -233,6 +246,16 @@ async function enrichApiFootballScoreUpdate(
 }
 
 export async function GET(req: NextRequest) {
+  if (syncInProgress) {
+    return NextResponse.json({
+      success: true,
+      skipped: true,
+      reason: "sync-already-running",
+    });
+  }
+
+  syncInProgress = true;
+
   try {
     const apiMatchId =
       req.nextUrl.searchParams.get("apiMatchId");
@@ -247,7 +270,7 @@ export async function GET(req: NextRequest) {
       req.nextUrl.searchParams.get("importMissing");
 
     const importMissing =
-      importMissingParam !== "0" && !apiMatchId && !matchId;
+      importMissingParam === "1" && !apiMatchId && !matchId;
 
     const forceImport =
       req.nextUrl.searchParams.get("forceImport") ===
@@ -492,6 +515,7 @@ export async function GET(req: NextRequest) {
                     "x-apisports-key":
                       process.env.API_FOOTBALL_KEY!,
                   },
+                  signal: AbortSignal.timeout(10_000),
                 }
               )
             : await fetch(
@@ -501,6 +525,7 @@ export async function GET(req: NextRequest) {
                     "X-Auth-Token":
                       process.env.FOOTBALL_DATA_API_KEY!,
                   },
+                  signal: AbortSignal.timeout(10_000),
                 }
               );
 
@@ -678,5 +703,7 @@ export async function GET(req: NextRequest) {
         status: 500,
       }
     );
+  } finally {
+    syncInProgress = false;
   }
 }

@@ -10,22 +10,6 @@ export default function RedirectClassementPage() {
   useEffect(() => {
     async function charger() {
       try {
-        // Synchronisation max toutes les 5 minutes
-        const lastSync = localStorage.getItem("lastSync");
-        const now = Date.now();
-
-        if (
-          !lastSync ||
-          now - Number(lastSync) > 5 * 60 * 1000
-        ) {
-          localStorage.setItem(
-            "lastSync",
-            now.toString()
-          );
-
-          fetch("/api/sync-results").catch(console.error);
-        }
-
         const {
           data: { user },
         } = await supabase.auth.getUser();

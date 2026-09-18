@@ -25,10 +25,6 @@ export default function DashboardPage() {
   useEffect(() => {
     chargerProfil();
 
-    // Synchronisation automatique des résultats
-    fetch("/api/sync-results?importMissing=1").catch((err) =>
-      console.error("Erreur sync-results :", err)
-    );
   }, []);
 
   async function chargerProfil() {

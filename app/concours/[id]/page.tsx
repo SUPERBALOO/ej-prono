@@ -279,18 +279,6 @@ if (session?.access_token) {
   setPredictions(predictionsMap);
   setUserPronosCount(pronosByMatch.size);
 
-  const hasMissingOdds =
-    (matchsData || []).some(
-      (match: any) =>
-        match.cote_home == null ||
-        match.cote_draw == null ||
-        match.cote_away == null
-    );
-
-  if (hasMissingOdds) {
-    actualiserCotesManquantes();
-  }
-
   setMatches(matchsData || []);
   const now = new Date();
 
