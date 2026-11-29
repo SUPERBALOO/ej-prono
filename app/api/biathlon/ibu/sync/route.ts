@@ -4,6 +4,7 @@ import { validSeason } from "@/lib/biathlon";
 import { BiathlonError, biathlonFailure, biathlonSession } from "@/lib/biathlonServer";
 import { IbuError } from "@/lib/ibu";
 import { syncIbu } from "@/lib/syncIbu";
+import { sendBiathlonNotifications } from "@/lib/biathlonNotifications";
 
 export const maxDuration = 300;
 
@@ -30,7 +31,14 @@ export async function POST(request: Request) {
     }
     const season = new URL(request.url).searchParams.get("season") || undefined;
     if (season && !validSeason(season)) throw new BiathlonError("Saison invalide.");
-    return Response.json(await syncIbu(db, season), { headers: { "Cache-Control": "no-store" } });
+    let result;
+    try { result = await syncIbu(db, season); }
+    finally {
+      // Le résultat validé ne dépend pas de la disponibilité du service push.
+      try { await sendBiathlonNotifications(db); }
+      catch { console.error("Notifications biathlon en attente : vérifier les variables VAPID et la migration biathlon_live_notifications.sql"); }
+    }
+    return Response.json(result, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     if (error instanceof IbuError) return Response.json({ error: error.message }, { status: error.status, headers: { "Cache-Control": "no-store", "Retry-After": String(error.retryAfter) } });
     return biathlonFailure(error);

@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { CATEGORIES, DISCIPLINES, isRelay, scorePodium, type Prediction, type Race } from "@/lib/biathlon";
+import { CATEGORIES, DISCIPLINES, biathlonRaceLabel, isRelay, scorePodium, type Prediction, type Race } from "@/lib/biathlon";
+import BiathlonPredictionStats from "@/components/BiathlonPredictionStats";
 
 type Props = {
   race: Race;
@@ -9,9 +10,10 @@ type Props = {
   now: number;
   saving: boolean;
   onSave: (raceId: string, picks: string[]) => Promise<void>;
+  participants?: number;
 };
 
-export default function BiathlonRaceCard({ race, prediction, now, saving, onSave }: Props) {
+export default function BiathlonRaceCard({ race, prediction, now, saving, onSave, participants }: Props) {
   const [picks, setPicks] = useState<string[]>(prediction?.picks ?? ["", "", ""]);
   const [error, setError] = useState("");
   const deadline = Math.min(Date.parse(race.starts_at), Date.parse(race.prediction_deadline ?? race.starts_at));
@@ -20,8 +22,7 @@ export default function BiathlonRaceCard({ race, prediction, now, saving, onSave
   const orderedEntries = [...race.entries].sort((a, b) =>
     (a.specialty_rank ?? Infinity) - (b.specialty_rank ?? Infinity) || a.name.localeCompare(b.name, "fr"));
   const details = race.status === "official" && prediction ? scorePodium(prediction.picks, race.entries) : null;
-  const status = race.status === "draft" ? "Brouillon" : race.status === "cancelled" ? "Annulée" :
-    race.status === "official" ? "Résultat officiel" : editable ? "Pronostics ouverts" : "Pronostics fermés · résultat en attente";
+  const status = biathlonRaceLabel(race, now);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -98,6 +99,7 @@ export default function BiathlonRaceCard({ race, prediction, now, saving, onSave
           {details && <p className="mt-3 text-xl font-bold text-[#E5C4A8]">{details.reduce((total, detail) => total + detail.points, 0)} points gagnés</p>}
         </div>
       )}
+      {race.status !== "draft" && <BiathlonPredictionStats raceId={race.id} closed={deadline <= now} participants={participants} />}
     </article>
   );
 }

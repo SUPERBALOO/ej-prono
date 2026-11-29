@@ -1,25 +1,31 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Sidebar from "@/components/Sidebar";
 import BiathlonRaceCard from "@/components/BiathlonRaceCard";
 import BiathlonAdminPanel, { type AdminAction } from "@/components/BiathlonAdminPanel";
 import BiathlonIbuPanel from "@/components/BiathlonIbuPanel";
 import BiathlonNewsPanel from "@/components/BiathlonNewsPanel";
+import BiathlonAlertsPanel from "@/components/BiathlonAlertsPanel";
 import type { IbuHealth } from "@/lib/syncIbu";
 import { supabase } from "@/lib/supabase/client";
-import { CATEGORIES, DISCIPLINES, previousSeason, seasonAt, type Category, type Discipline, type Prediction, type Race, type RankingRow } from "@/lib/biathlon";
+import { CATEGORIES, DISCIPLINES, previousSeason, seasonAt, validSeason, type Category, type Discipline, type Prediction, type Race, type RankingRow } from "@/lib/biathlon";
 
-type Payload = { races: Race[]; predictions: Prediction[]; ranking: RankingRow[]; isAdmin: boolean; userId: string; ibu: IbuHealth | null; ibuSetupRequired: boolean };
+type Payload = { races: Race[]; predictions: Prediction[]; ranking: RankingRow[]; isAdmin: boolean; userId: string; ibu: IbuHealth | null; ibuSetupRequired: boolean; participation: { total: number; races: Record<string, number> } | null };
 const selectClass = "rounded-lg border border-[#62738A] bg-[#2F3F54] px-3 py-3 text-white";
 
 export default function BiathlonPage() {
+  return <Suspense fallback={<p className="min-h-screen bg-[#1E3047] p-10 text-white">Chargement du biathlon…</p>}><BiathlonContent /></Suspense>;
+}
+
+function BiathlonContent() {
   const router = useRouter();
-  const [season, setSeason] = useState(() => seasonAt());
+  const params = useSearchParams();
+  const [season, setSeason] = useState(() => validSeason(params.get("season")) ? params.get("season")! : seasonAt());
   const [discipline, setDiscipline] = useState<Discipline | "">("");
   const [category, setCategory] = useState<Category | "">("");
-  const [tab, setTab] = useState<"races" | "ranking">("races");
+  const [tab, setTab] = useState<"races" | "ranking">(() => params.get("view") === "ranking" ? "ranking" : "races");
   const [payload, setPayload] = useState<Payload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -88,10 +94,12 @@ export default function BiathlonPage() {
           <header>
             <p className="text-sm font-semibold uppercase tracking-widest text-[#E5C4A8]">EJ Prono · sports d’hiver</p>
             <h1 className="mt-2 text-4xl font-bold">Biathlon</h1>
+            {payload?.participation && <p className="mt-2 text-sm font-semibold text-[#E5C4A8]">{payload.participation.total} participant{payload.participation.total === 1 ? "" : "s"} · saison {season}</p>}
             <p className="mt-3 max-w-3xl text-slate-300">Choisissez trois {discipline && discipline.includes("relay") ? "nations" : "concurrents"} dans l’ordre. Un podium trouvé rapporte la cote, une position exacte la double.</p>
           </header>
 
           <BiathlonNewsPanel />
+          <BiathlonAlertsPanel />
 
           <details className="rounded-xl border border-[#42536A] p-4 text-sm">
             <summary className="cursor-pointer font-semibold text-[#E5C4A8]">Comment sont calculés les points ?</summary>
@@ -138,7 +146,7 @@ export default function BiathlonPage() {
                 {visibleRaces.map((race) => {
                   const prediction = predictions.get(race.id);
                   return <BiathlonRaceCard key={`${race.id}:${prediction?.picks.join(",") ?? ""}`} race={race} prediction={prediction}
-                    now={now} saving={saving} onSave={(raceId, picks) => mutate({ action: "save", raceId, picks })} />;
+                    now={now} saving={saving} participants={payload.participation?.races[race.id] ?? (payload.participation ? 0 : undefined)} onSave={(raceId, picks) => mutate({ action: "save", raceId, picks })} />;
                 })}
               </div> : <p className="rounded-xl border border-[#42536A] p-6 text-slate-300">Aucune course publiée pour cette sélection. Les courses apparaîtront dès leur ouverture par un administrateur.</p>
             ) : (

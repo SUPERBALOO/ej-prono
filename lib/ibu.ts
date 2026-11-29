@@ -4,6 +4,7 @@ export type IbuEvent = { EventId: string; SeasonId: string; StartDate: string; E
 export type IbuCompetition = {
   RaceId: string; catId: string; DisciplineId: string; StartTime: string;
   Description: string; StatusId: number; ScheduleStatus: string | null; ResultStatus: string | null;
+  IsLive?: boolean; HasLiveData?: boolean;
 };
 export type IbuCup = { CupId: string; CatId: string; DisciplineId: string; Level: number; Status: string };
 export type IbuRow = {

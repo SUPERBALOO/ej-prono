@@ -135,10 +135,10 @@ export async function syncIbu(db: SupabaseClient, season = seasonAt(), fetcher?:
     const local = await db.from("biathlon_races").select("ibu_race_id,status,ranking_season,starts_at").eq("season", season).not("ibu_race_id", "is", null);
     if (local.error) throw local.error;
     const imported = new Map((local.data ?? []).map((race) => [race.ibu_race_id as string, race]));
-    for (const { event, competition } of await calendar(season)) {
+    const seasonCalendar = await calendar(season);
+    for (const { event, competition } of seasonCalendar) {
       const specialty = ibuSpecialty(competition)!;
       const known = imported.get(competition.RaceId);
-      if (known?.status === "cancelled") continue;
       const past = Date.parse(competition.StartTime) <= Date.now();
       if (past && !known) continue;
       const cancelled = [competition.ScheduleStatus, competition.ResultStatus].some((status) => status === "CANCELLED" || status === "CANCELED");
@@ -158,10 +158,28 @@ export async function syncIbu(db: SupabaseClient, season = seasonAt(), fetcher?:
         p_race: input, p_external_id: competition.RaceId, p_results: official, p_hash: hash, p_cancelled: cancelled, p_token: token,
       });
       if (saved.error) throw saved.error;
+      const tracked = await db.rpc("biathlon_update_ibu_status", {
+        p_race_id: input.id, p_event_id: event.EventId,
+        p_schedule: competition.ScheduleStatus, p_result: competition.ResultStatus,
+        p_live: competition.IsLive ?? null,
+      });
+      if (tracked.error) throw tracked.error;
       summary.checked++;
       if (saved.data === "opened") summary.opened++;
       if (saved.data === "settled") summary.settled++;
       if (saved.data === "draft") summary.draft++;
+    }
+    const stages = new Map<string, typeof seasonCalendar>();
+    for (const item of seasonCalendar) stages.set(item.event.EventId, [...(stages.get(item.event.EventId) ?? []), item]);
+    for (const [eventId, races] of stages) {
+      const lastStart = Math.max(...races.map(({ competition }) => Date.parse(competition.StartTime)));
+      if (lastStart > Date.now() || lastStart < Date.now() - 2 * 86400_000) continue;
+      const finished = races.every(({ competition }) =>
+        [competition.ScheduleStatus, competition.ResultStatus].some((status) => status === "CANCELLED" || status === "CANCELED") ||
+        (competition.ScheduleStatus === "FINISHED" && competition.ResultStatus === "OFFICIAL"));
+      if (!finished) continue;
+      const completed = await db.rpc("biathlon_complete_event", { p_event_id: eventId, p_name: races[0].event.ShortDescription, p_season: season, p_last_start: new Date(lastStart).toISOString() });
+      if (completed.error) throw completed.error;
     }
     const done = await db.from("biathlon_ibu_state").update({
       status: "ok", last_success: new Date().toISOString(), last_error: null, consecutive_failures: 0,

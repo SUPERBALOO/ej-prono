@@ -15,6 +15,7 @@ self.addEventListener("push", (event) => {
     body: payload.body || "Vous avez un rappel EJ Prono.",
     icon: payload.icon || "/icon-192.png",
     badge: payload.badge || "/icon-192.png",
+    ...(payload.tag ? { tag: payload.tag, renotify: false } : {}),
     data: {
       url: payload.url || "/concours",
     },

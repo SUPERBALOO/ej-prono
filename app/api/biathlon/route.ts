@@ -18,15 +18,16 @@ export async function GET(request: Request) {
       .select("*,entries:biathlon_entries(competitor_id,name,nation,specialty_rank,odds,result_rank)")
       .eq("season", season).order("starts_at").limit(300);
     if (!isAdmin) query = query.neq("status", "draft");
-    const [races, predictions, rankings, ibu] = await Promise.all([
+    const [races, predictions, rankings, ibu, participation] = await Promise.all([
       query,
       db.from("biathlon_predictions").select("race_id,picks,race:biathlon_races!inner(season)").eq("user_id", user.id).eq("race.season", season),
       db.rpc("biathlon_ranking", { p_season: season, p_discipline: discipline, p_category: category }),
       isAdmin ? db.from("biathlon_ibu_state").select(IBU_HEALTH_COLUMNS).eq("id", true).single() : Promise.resolve({ data: null, error: null }),
+      db.rpc("biathlon_participation", { p_season: season }),
     ]);
     for (const result of [races, predictions, rankings]) if (result.error) throw result.error;
     return Response.json({ races: races.data, predictions: predictions.data, ranking: rankings.data, isAdmin, userId: user.id,
-      ibu: ibu.data, ibuSetupRequired: isAdmin && !!ibu.error }, {
+      ibu: ibu.data, ibuSetupRequired: isAdmin && !!ibu.error, participation: participation.error ? null : participation.data }, {
       headers: { "Cache-Control": "private, no-store" },
     });
   } catch (error) { return biathlonFailure(error); }

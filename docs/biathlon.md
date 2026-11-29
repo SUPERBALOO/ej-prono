@@ -191,6 +191,67 @@ pas du chronométrage tir par tir en temps réel.
 Les migrations, secrets et la tâche doivent être configurés dans le projet
 hébergé pour que cette surveillance fonctionne hors d’une session locale.
 
+## États de course, participants et notifications
+
+Après les deux migrations initiales, exécuter
+[`supabase/biathlon_live_notifications.sql`](../supabase/biathlon_live_notifications.sql)
+dans Supabase, puis déployer le code. La tâche Supabase toutes les cinq minutes
+déjà installée est conservée. Cette migration nécessite la table
+`push_subscriptions` du système de notifications existant ; elle est rejouable
+et n'envoie pas de notifications pour les résultats déjà publiés à l'installation.
+
+Les cartes affichent « Course en cours » lorsque l'IBU signale un direct, puis
+« En attente du résultat officiel » lorsqu'elle signale une arrivée terminée ou
+provisoire. Les pronostics restent fermés au départ même si le statut IBU tarde
+à arriver. Sans état exploitable, le panneau indique qu'il attend des informations
+IBU ; aucune durée de course n'est inventée. L'actualisation reste périodique,
+pas un suivi des tirs en temps réel.
+
+Le nombre de participants de la saison compte les comptes distincts ayant
+enregistré au moins un pronostic, y compris pour une course ensuite annulée.
+Chaque carte affiche le nombre de pronostics de sa course. Le détail des choix
+est agrégé par concurrent et par position et ne devient accessible qu'à la
+fermeture, vérifiée côté PostgreSQL. Les pourcentages ont pour dénominateur le
+nombre de joueurs de la course. Aucun identifiant de joueur ni choix personnel
+d'un autre joueur n'est exposé par cette API.
+
+Les alertes sont réservées aux parieurs possédant un abonnement push actif :
+
+- Résultat : points personnels du pronostic après publication officielle, y
+  compris zéro point. Une correction avant l'envoi actualise le message en
+  attente ; une correction après l'envoi ne déclenche pas de nouvelle alerte.
+- Bilan : rang et total du classement général de la saison, figés à la fin de
+  l'étape. L'import attend que toutes les courses du calendrier de cette étape
+  soient officielles ou annulées et que les courses pronostiquées en local aient
+  été jugées. L'heure `EndDate` fournie par l'IBU n'est pas utilisée pour couper
+  prématurément le week-end. Les étapes terminées depuis plus de 48 heures ne
+  déclenchent pas de bilan rétrospectif.
+
+Chaque joueur peut désactiver séparément ces deux alertes dans « Mes notifications
+biathlon » et activer son appareil. Les préférences sont liées au compte et
+respectées à nouveau juste avant l'envoi. La permission du navigateur et un
+abonnement enregistré sont nécessaires. Les comptes sans pronostic concerné ne
+reçoivent rien : cela permet de tester avec deux ou trois participants avant
+l'ouverture plus large, sans diffusion à l'ensemble des utilisateurs.
+
+Les variables VAPID existantes (`NEXT_PUBLIC_VAPID_PUBLIC_KEY`,
+`VAPID_PRIVATE_KEY`, et facultativement `VAPID_SUBJECT`) sont réutilisées. Les
+messages sont mis en file dans la même transaction que le résultat ; la tâche
+IBU envoie ensuite au plus 20 notifications par passage, par lots de cinq.
+Un échec push n'empêche pas l'enregistrement des résultats ni des points. Les
+abonnements expirés sont désactivés, les erreurs temporaires réessayées jusqu'à
+cinq tentatives, et les messages vieux de plus de deux jours ne sont plus envoyés.
+Les envois sont dédoublonnés par course/étape, compte et appareil. Un identifiant
+stable permet au navigateur de remplacer une éventuelle retransmission réseau
+plutôt que d'empiler les mêmes alertes ; le transport push reste un service à
+livraison non garantie.
+
+Une notification ouvre directement le classement général de la bonne saison.
+Les erreurs de configuration VAPID/migration sont consignées dans les logs de
+la fonction `/api/biathlon/ibu/sync`. Aucun envoi réel n'est effectué par les
+tests locaux : le transport est simulé et les fonctions métier utilisent une
+base PostgreSQL en mémoire.
+
 ## Vérification locale
 
 ### Actualités

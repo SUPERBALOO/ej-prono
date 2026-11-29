@@ -27,11 +27,13 @@ function urlBase64ToUint8Array(base64String: string) {
 type PushReminderButtonProps = {
   compact?: boolean;
   hideUnsupported?: boolean;
+  biathlon?: boolean;
 };
 
 export default function PushReminderButton({
   compact = false,
   hideUnsupported = false,
+  biathlon = false,
 }: PushReminderButtonProps) {
   const [
     notificationPermission,
@@ -150,7 +152,7 @@ export default function PushReminderButton({
         return;
       }
 
-      setMessage("Rappels actives sur ce telephone.");
+      setMessage(biathlon ? "Notifications biathlon activées sur cet appareil." : "Rappels actives sur ce telephone.");
     } catch (error) {
       console.error(error);
       setMessage(
@@ -233,7 +235,7 @@ export default function PushReminderButton({
           ? "Activation..."
           : compact
           ? "Activer"
-          : "Activer les rappels"}
+          : biathlon ? "Activer les notifications sur cet appareil" : "Activer les rappels"}
       </button>
 
       {message && (

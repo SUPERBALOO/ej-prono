@@ -1,65 +1,11 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { createRequire } from "node:module";
 import test from "node:test";
-import ts from "typescript";
 import { PGlite } from "@electric-sql/pglite";
-import * as biathlon from "../lib/biathlon.ts";
-import * as ibu from "../lib/ibu.ts";
 
 // Exécuter le même orchestrateur que Next, en résolvant les alias TypeScript du projet.
-const require = createRequire(import.meta.url);
-const source = await readFile(new URL("../lib/syncIbu.ts", import.meta.url), "utf8");
-const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-const module = { exports: {} };
-new Function("require", "module", "exports", compiled)((name) => name === "@/lib/biathlon" ? biathlon : name === "@/lib/ibu" ? ibu : require(name), module, module.exports);
-const { syncIbu } = module.exports;
-
-// Adaptateur de test PostgREST -> PostgreSQL. Aucune simulation des fonctions métier SQL.
-function database(pg) {
-  const quote = (name) => { assert.match(name, /^[a-z_]+$/); return `"${name}"`; };
-  const value = (item) => item && typeof item === "object" ? JSON.stringify(item) : item;
-  return {
-    async rpc(name, args) {
-      const signature = name === "biathlon_ibu_claim" ? ["p_token"] : ["p_race", "p_external_id", "p_results", "p_hash", "p_cancelled", "p_token"];
-      try {
-        const result = await pg.query(`select ${quote(name)}(${signature.map((_, i) => `$${i + 1}`).join(",")}) value`, signature.map((key) => value(args[key])));
-        return { data: result.rows[0].value, error: null };
-      } catch (error) { return { data: null, error }; }
-    },
-    from(table) {
-      let columns = "*", mode = "select", record, single = false;
-      const filters = [];
-      const builder = {
-        select(selected) { columns = selected.split(",").map(quote).join(","); return builder; },
-        eq(column, expected) { filters.push([column, "=", expected]); return builder; },
-        not(column, operator, expected) { assert.equal(operator, "is"); assert.equal(expected, null); filters.push([column, "is not null"]); return builder; },
-        update(data) { mode = "update"; record = data; return builder; },
-        upsert(data) { mode = "upsert"; record = data; return builder; },
-        single() { single = true; return builder; },
-        maybeSingle() { single = true; return builder; },
-        async then(resolve, reject) {
-          try {
-            const params = [];
-            const bind = (item) => { params.push(value(item)); return `$${params.length}`; };
-            let sql;
-            if (mode === "upsert") {
-              const keys = Object.keys(record);
-              sql = `insert into ${quote(table)}(${keys.map(quote)}) values(${keys.map((key) => bind(record[key]))}) on conflict(key) do update set ${keys.filter((key) => key !== "key").map((key) => `${quote(key)}=excluded.${quote(key)}`).join(",")} returning *`;
-            } else {
-              sql = mode === "select" ? `select ${columns} from ${quote(table)}` : `update ${quote(table)} set ${Object.keys(record).map((key) => `${quote(key)}=${bind(record[key])}`).join(",")}`;
-              if (filters.length) sql += " where " + filters.map(([column, operator, expected]) => `${quote(column)} ${operator}${operator === "=" ? " " + bind(expected) : ""}`).join(" and ");
-              if (mode === "update") sql += " returning *";
-            }
-            const result = await pg.query(sql, params);
-            return resolve({ data: single ? result.rows[0] ?? null : result.rows, error: null });
-          } catch (error) { return resolve({ data: null, error }); }
-        },
-      };
-      return builder;
-    },
-  };
-}
+import { database, loadApplicationModule } from "./helpers/biathlon-test-db.mjs";
+const { syncIbu } = await loadApplicationModule("syncIbu");
 
 test("Synchronisation IBU : API -> import SQL -> points -> blocage -> reprise", async () => {
   const pg = new PGlite();
@@ -95,6 +41,8 @@ test("Synchronisation IBU : API -> import SQL -> points -> blocage -> reprise", 
       insert into auth.users values('${user}'); insert into profiles values('${user}','Joueur');`);
     await pg.exec(await readFile(new URL("../supabase/biathlon.sql", import.meta.url), "utf8"));
     await pg.exec(await readFile(new URL("../supabase/biathlon_ibu.sql", import.meta.url), "utf8"));
+    await pg.exec("create table push_subscriptions(user_id uuid,endpoint text primary key,subscription jsonb,enabled boolean default true,updated_at timestamptz default now())");
+    await pg.exec(await readFile(new URL("../supabase/biathlon_live_notifications.sql", import.meta.url), "utf8"));
     const initial = await syncIbu(db, "2026-2027", fetcher);
     assert.equal(initial.opened, 1);
     const imported = (await pg.query("select * from biathlon_races")).rows[0];

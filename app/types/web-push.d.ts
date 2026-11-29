@@ -25,7 +25,8 @@ declare module "web-push" {
 
     sendNotification(
       subscription: PushSubscription,
-      payload?: string
+      payload?: string,
+      options?: { TTL?: number; timeout?: number }
     ): Promise<unknown>;
 
     generateVAPIDKeys(): VapidKeys;

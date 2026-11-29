@@ -23,7 +23,7 @@ export function biathlonFailure(error: unknown) {
   if (error instanceof SyntaxError) return Response.json({ error: "Le JSON envoyé est invalide." }, { status: 400 });
   const detail = error as { code?: string; message?: string };
   if (["42P01", "PGRST202", "PGRST205"].includes(detail?.code ?? "")) {
-    return Response.json({ error: "Le biathlon ou l’import IBU n’est pas initialisé. Exécutez supabase/biathlon.sql puis supabase/biathlon_ibu.sql dans Supabase." }, { status: 503 });
+    return Response.json({ error: "Une migration biathlon est manquante. Après biathlon.sql et biathlon_ibu.sql, exécutez supabase/biathlon_live_notifications.sql dans Supabase." }, { status: 503 });
   }
   if (detail?.code === "P0001") return Response.json({ error: detail.message }, { status: 409 });
   if (detail?.code === "23505") return Response.json({ error: "Cette course ou ce concurrent existe déjà." }, { status: 409 });

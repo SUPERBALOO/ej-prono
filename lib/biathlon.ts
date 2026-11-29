@@ -35,6 +35,10 @@ export type Race = {
   starts_at: string;
   prediction_deadline?: string | null;
   ibu_race_id?: string | null;
+  ibu_event_id?: string | null;
+  ibu_schedule_status?: string | null;
+  ibu_result_status?: string | null;
+  ibu_is_live?: boolean | null;
   status: RaceStatus;
   ranking_season: string;
   opened_at: string | null;
@@ -52,6 +56,18 @@ export type RankingRow = {
 
 export function isRelay(discipline: Discipline) {
   return discipline === "relay" || discipline === "mixed_relay" || discipline === "single_mixed_relay";
+}
+
+export function biathlonRaceLabel(race: Pick<Race, "status" | "starts_at" | "prediction_deadline" | "ibu_schedule_status" | "ibu_result_status" | "ibu_is_live">, now: number) {
+  if (race.status === "draft") return "Brouillon";
+  if (race.status === "cancelled") return "Annulée";
+  if (race.status === "official") return "Résultat officiel";
+  const start = Date.parse(race.starts_at);
+  if (start > now) return Math.min(start, Date.parse(race.prediction_deadline ?? race.starts_at)) > now ? "Pronostics ouverts" : "Pronostics fermés · départ reporté";
+  if (race.ibu_schedule_status === "FINISHED" || ["OFFICIAL", "UNOFFICIAL", "PROVISIONAL"].includes(race.ibu_result_status ?? "")) return "En attente du résultat officiel";
+  if (race.ibu_is_live === true || ["RUNNING", "LIVE", "IN_PROGRESS"].includes(race.ibu_schedule_status ?? "")) return "Course en cours";
+  // Sans confirmation récente de la source, on n'invente pas une fin de course selon sa durée.
+  return "Départ prévu passé · en attente d’informations IBU";
 }
 
 export function biathlonOdds(rank: number | null, discipline: Discipline): number {
