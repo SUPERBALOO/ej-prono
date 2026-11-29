@@ -7,6 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test:biathlon": "node --test scripts/test-biathlon.mjs scripts/test-ibu.mjs scripts/test-ibu-sync.mjs",
+    "check:ibu": "node scripts/check-ibu.mjs",
     "vapid:generate": "web-push generate-vapid-keys --json"
   },
   "dependencies": {
@@ -19,6 +21,7 @@
     "web-push": "^3.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",

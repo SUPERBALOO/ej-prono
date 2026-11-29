@@ -18,6 +18,13 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
 
 ## Configuration Supabase
 
+Le module Biathlon (`/biathlon`) nécessite également la migration
+[`supabase/biathlon.sql`](supabase/biathlon.sql), puis
+[`supabase/biathlon_ibu.sql`](supabase/biathlon_ibu.sql). L’import IBU utilise la
+clé publique et peut être planifié par Supabase Cron, y compris avec Vercel Hobby.
+Les règles, la configuration de la tâche et le fonctionnement
+administrateur sont décrits dans [`docs/biathlon.md`](docs/biathlon.md).
+
 La page de profil utilise un bucket Storage public pour les avatars.
 Exécutez [`supabase/avatar_storage.sql`](supabase/avatar_storage.sql) dans
 l’éditeur SQL Supabase afin de créer le bucket `avatars`, sa limite de 5 Mo
