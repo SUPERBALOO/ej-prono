@@ -6,6 +6,7 @@ import Sidebar from "@/components/Sidebar";
 import BiathlonRaceCard from "@/components/BiathlonRaceCard";
 import BiathlonAdminPanel, { type AdminAction } from "@/components/BiathlonAdminPanel";
 import BiathlonIbuPanel from "@/components/BiathlonIbuPanel";
+import BiathlonNewsPanel from "@/components/BiathlonNewsPanel";
 import type { IbuHealth } from "@/lib/syncIbu";
 import { supabase } from "@/lib/supabase/client";
 import { CATEGORIES, DISCIPLINES, previousSeason, seasonAt, type Category, type Discipline, type Prediction, type Race, type RankingRow } from "@/lib/biathlon";
@@ -89,6 +90,8 @@ export default function BiathlonPage() {
             <h1 className="mt-2 text-4xl font-bold">Biathlon</h1>
             <p className="mt-3 max-w-3xl text-slate-300">Choisissez trois {discipline && discipline.includes("relay") ? "nations" : "concurrents"} dans l’ordre. Un podium trouvé rapporte la cote, une position exacte la double.</p>
           </header>
+
+          <BiathlonNewsPanel />
 
           <details className="rounded-xl border border-[#42536A] p-4 text-sm">
             <summary className="cursor-pointer font-semibold text-[#E5C4A8]">Comment sont calculés les points ?</summary>

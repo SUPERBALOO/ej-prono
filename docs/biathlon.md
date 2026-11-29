@@ -193,6 +193,19 @@ hébergé pour que cette surveillance fonctionne hors d’une session locale.
 
 ## Vérification locale
 
+### Actualités
+
+La page Biathlon affiche les trois dernières actualités issues des flux RSS de
+Biathlon Live et de la rubrique Biathlon de la FFS. Un filtre permet de consulter
+chaque source séparément. Les titres sont triés par date et dédoublonnés par URL ;
+les articles restent sur leur site d’origine. Les flux sont mis en cache pendant
+15 minutes et le panneau s’actualise périodiquement lorsqu’il est visible.
+Si une source échoue, l’autre reste affichée. Si les deux échouent, les titres
+déjà reçus dans la session restent visibles avec un message d’indisponibilité.
+Ce panneau ne nécessite aucune migration SQL et n’envoie pas de notification.
+
+### Commandes
+
 ```bash
 npm run test:biathlon
 npm run check:ibu -- 2026-2027
