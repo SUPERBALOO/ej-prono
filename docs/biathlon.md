@@ -23,6 +23,21 @@ authentifiés ; les appels API vérifient la session et le rôle administrateur.
 
 ## Préparer une course
 
+### Démarrage officiel après les essais
+
+Le script [`supabase/biathlon_official_start.sql`](../supabase/biathlon_official_start.sql)
+fixe le début du classement officiel 2026-2027 au **4 décembre 2026 à 00 h, heure
+de Paris**, avant les premières courses d'Hochfilzen. Il doit être exécuté après
+les autres migrations biathlon. Il prend effet immédiatement, sans déploiement.
+Les courses précédentes, leurs pronostics et leurs points par course restent
+dans l'historique mais ne contribuent plus au général ni aux classements par
+spécialité, aux podiums trouvés et aux positions exactes. Les anciens participants
+restent affichés à zéro. Les bilans d'étape utilisent le même classement corrigé.
+Rejouer les migrations qui redéfinissent `biathlon_ranking` nécessite de rejouer
+ce script en dernier pour conserver la prise en compte de cette date de départ.
+
+### Saisie administrateur
+
 Dans « Administration du biathlon », choisir la saison, la spécialité, la
 catégorie et le départ. Le champ de date utilise l’heure locale du navigateur ;
 la date enregistrée est en UTC et les courses sont affichées en heure de Paris.
@@ -131,7 +146,17 @@ n’est jamais annulée automatiquement par l’import.
 Les courses manuelles restent indépendantes : elles ne sont ni écrasées ni
 rapprochées automatiquement d’une course IBU. Éviter de créer manuellement une
 course qui sera également importée. Les brouillons IBU se trouvent dans le
-panneau d’administration ; les joueurs voient les courses à partir de l’ouverture.
+panneau d’administration. Les prochaines courses IBU sont aussi visibles pour
+les joueurs avec leur date et « En attente des partants », sans formulaire ni
+cotes avant l'ouverture. Les six prochaines courses sont affichées par défaut,
+avec un bouton pour dérouler le calendrier complet. Les brouillons créés
+manuellement restent réservés aux administrateurs.
+
+Les épreuves devenues officielles ou annulées passent automatiquement dans un
+historique replié, trié des plus récentes aux plus anciennes. Les prochaines
+courses restent en tête de la page ; les courses démarrées restent visibles
+dans une section dédiée tant que leur résultat officiel n'a pas été reçu.
+Le repli de l'historique ne supprime aucune donnée et ne change pas les points.
 
 ### Activer la tâche automatique avec Vercel Hobby
 

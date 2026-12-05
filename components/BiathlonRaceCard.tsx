@@ -22,7 +22,7 @@ export default function BiathlonRaceCard({ race, prediction, now, saving, onSave
   const orderedEntries = [...race.entries].sort((a, b) =>
     (a.specialty_rank ?? Infinity) - (b.specialty_rank ?? Infinity) || a.name.localeCompare(b.name, "fr"));
   const details = race.status === "official" && prediction ? scorePodium(prediction.picks, race.entries) : null;
-  const status = biathlonRaceLabel(race, now);
+  const status = race.status === "draft" && race.ibu_race_id ? "En attente des partants" : biathlonRaceLabel(race, now);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -32,9 +32,9 @@ export default function BiathlonRaceCard({ race, prediction, now, saving, onSave
   }
 
   return (
-    <article className="rounded-2xl border border-[#42536A] bg-[#2F3F54] p-5 sm:p-6">
+    <article className="min-w-0 w-full rounded-2xl border border-[#42536A] bg-[#2F3F54] p-4 [overflow-wrap:anywhere] sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0 flex-1 basis-48">
           <p className="text-sm text-[#E5C4A8]">{DISCIPLINES[race.discipline]} · {CATEGORIES[race.category]}</p>
           <h3 className="mt-1 text-xl font-bold">{race.name}</h3>
           <p className="mt-2 text-sm text-slate-300">
@@ -45,26 +45,28 @@ export default function BiathlonRaceCard({ race, prediction, now, saving, onSave
         </div>
         <span className="rounded-full bg-[#1E3047] px-3 py-1 text-xs font-semibold">{status}</span>
       </div>
-      <p className="mt-4 text-sm text-slate-300">
-        {race.status === "draft" ? "Cotes à figer à l’ouverture" : "Cotes figées à l’ouverture"} · classement {DISCIPLINES[race.discipline].toLowerCase()} {race.ranking_season}
+      {race.status === "draft" ? <p className="mt-4 text-sm text-slate-300">
+        Les pronostics ouvriront automatiquement dès que la liste des partants sera disponible. Les cotes seront calculées à l’ouverture.
+      </p> : <p className="mt-4 text-sm text-slate-300">
+        Cotes figées à l’ouverture · classement {DISCIPLINES[race.discipline].toLowerCase()} {race.ranking_season}
         {race.ranking_season !== race.season ? " (saison précédente)" : ""}
-      </p>
+      </p>}
       {race.prediction_deadline && race.prediction_deadline !== race.starts_at && <p className="mt-2 text-sm text-amber-200">
         Horaire modifié : la fermeture des pronostics reste au plus tard à {new Date(race.prediction_deadline).toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })} (Paris).
       </p>}
 
       {race.status !== "draft" && race.status !== "cancelled" && (
-        <form onSubmit={submit} className="mt-5 space-y-3">
-          <fieldset disabled={!editable || saving} className="space-y-3 disabled:opacity-80">
+        <form onSubmit={submit} className="mt-5 min-w-0 w-full space-y-3">
+          <fieldset disabled={!editable || saving} className="min-w-0 w-full space-y-3 disabled:opacity-80">
             <legend className="sr-only">Podium pronostiqué pour {race.name}</legend>
             {picks.map((pick, index) => (
-              <label key={index} className="flex items-center gap-3">
-                <span className="w-7 shrink-0 font-bold text-[#E5C4A8]">{index + 1}.</span>
+              <label key={index} className={`grid min-w-0 w-full items-center gap-2 sm:gap-3 ${details ? "grid-cols-[1.25rem_minmax(0,1fr)_2.5rem]" : "grid-cols-[1.25rem_minmax(0,1fr)]"}`}>
+                <span className="font-bold text-[#E5C4A8]">{index + 1}.</span>
                 <select
                   aria-label={`${index + 1}${index === 0 ? "er" : "e"} du podium de ${race.name}`}
                   required value={pick}
                   onChange={(event) => setPicks(picks.map((id, i) => i === index ? event.target.value : id))}
-                  className="min-w-0 flex-1 rounded-lg border border-[#62738A] bg-[#1E3047] p-3 text-white"
+                  className="min-w-0 w-full max-w-full truncate rounded-lg border border-[#62738A] bg-[#1E3047] px-2 py-3 text-sm text-white sm:px-3 sm:text-base"
                 >
                   <option value="">{relay ? "Choisir une nation" : "Choisir un biathlète"}</option>
                   {orderedEntries.map((entry) => (
@@ -73,7 +75,7 @@ export default function BiathlonRaceCard({ race, prediction, now, saving, onSave
                     </option>
                   ))}
                 </select>
-                {details && <span className="w-14 text-right font-bold text-[#E5C4A8]">+{details[index].points}</span>}
+                {details && <span aria-label={`${details[index].points} points pour ce choix`} className="text-right font-bold tabular-nums text-[#E5C4A8]">+{details[index].points}</span>}
               </label>
             ))}
           </fieldset>

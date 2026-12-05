@@ -23,7 +23,7 @@ export default function BiathlonPredictionStats({ raceId, closed, participants }
   }
   return (
     <div className="mt-4 border-t border-[#62738A] pt-4">
-      <p className="text-sm text-slate-300">{participants === undefined ? "—" : participants} participant{participants === 1 ? "" : "s"} à cette course</p>
+      <p className="text-sm text-slate-300">{participants === undefined ? "Nombre de parieurs momentanément indisponible" : `${participants} parieur${participants === 1 ? "" : "s"} sur cette course`}</p>
       {!closed ? <p className="mt-2 text-xs text-slate-300">Les choix des joueurs seront visibles après la fermeture des pronostics.</p> : (
         <details className="mt-3" onToggle={(event) => { if (event.currentTarget.open) void load(); }}>
           <summary className="cursor-pointer text-sm font-semibold text-[#E5C4A8]">Voir les pronostics des joueurs</summary>

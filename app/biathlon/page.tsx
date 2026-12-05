@@ -13,7 +13,7 @@ import { supabase } from "@/lib/supabase/client";
 import { CATEGORIES, DISCIPLINES, previousSeason, seasonAt, validSeason, type Category, type Discipline, type Prediction, type Race, type RankingRow } from "@/lib/biathlon";
 
 type Payload = { races: Race[]; predictions: Prediction[]; ranking: RankingRow[]; isAdmin: boolean; userId: string; ibu: IbuHealth | null; ibuSetupRequired: boolean; participation: { total: number; races: Record<string, number> } | null };
-const selectClass = "rounded-lg border border-[#62738A] bg-[#2F3F54] px-3 py-3 text-white";
+const selectClass = "min-w-0 w-full max-w-full rounded-lg border border-[#62738A] bg-[#2F3F54] px-3 py-3 text-white";
 
 export default function BiathlonPage() {
   return <Suspense fallback={<p className="min-h-screen bg-[#1E3047] p-10 text-white">Chargement du biathlon…</p>}><BiathlonContent /></Suspense>;
@@ -32,6 +32,8 @@ function BiathlonContent() {
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const [showAllUpcoming, setShowAllUpcoming] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
   const requestVersion = useRef(0);
   const pendingMutation = useRef(false);
 
@@ -81,16 +83,21 @@ function BiathlonContent() {
   }
 
   const visibleRaces = (payload?.races ?? []).filter((race) =>
-    race.status !== "draft" && (!discipline || race.discipline === discipline) && (!category || race.category === category));
+    (race.status !== "draft" || (race.ibu_race_id && Date.parse(race.starts_at) > now)) &&
+    (!discipline || race.discipline === discipline) && (!category || race.category === category));
+  const upcomingRaces = visibleRaces.filter((race) => Date.parse(race.starts_at) > now && ["draft", "open"].includes(race.status));
+  const currentRaces = visibleRaces.filter((race) => race.status === "open" && Date.parse(race.starts_at) <= now);
+  const pastRaces = visibleRaces.filter((race) => ["official", "cancelled"].includes(race.status))
+    .sort((a, b) => Date.parse(b.starts_at) - Date.parse(a.starts_at));
   const predictions = new Map((payload?.predictions ?? []).map((prediction) => [prediction.race_id, prediction]));
   const currentSeason = seasonAt();
   const nextYear = Number(currentSeason.slice(0, 4)) + 1;
 
   return (
-    <div className="min-h-screen bg-[#1E3047] text-white">
+    <div className="min-h-screen min-w-0 bg-[#1E3047] text-white">
       <Sidebar />
-      <main className="px-4 pb-12 pt-20 md:ml-64 md:px-8 md:pt-10">
-        <div className="mx-auto max-w-6xl space-y-6">
+      <main className="min-w-0 px-4 pb-12 pt-20 md:ml-64 md:px-8 md:pt-10">
+        <div className="mx-auto min-w-0 max-w-6xl space-y-6">
           <header>
             <p className="text-sm font-semibold uppercase tracking-widest text-[#E5C4A8]">EJ Prono · sports d’hiver</p>
             <h1 className="mt-2 text-4xl font-bold">Biathlon</h1>
@@ -119,21 +126,21 @@ function BiathlonContent() {
           </details>
 
           <div className="flex flex-wrap gap-3">
-            <label className="flex flex-col gap-1 text-sm"><span>Saison</span><select disabled={saving} value={season} onChange={(event) => { setLoading(true); setPayload(null); setSeason(event.target.value); }} className={selectClass}>
+            <label className="flex min-w-0 max-w-full flex-col gap-1 text-sm"><span>Saison</span><select disabled={saving} value={season} onChange={(event) => { setLoading(true); setPayload(null); setSeason(event.target.value); }} className={selectClass}>
               {[previousSeason(currentSeason), currentSeason, `${nextYear}-${nextYear + 1}`].map((value) => <option key={value}>{value}</option>)}
             </select></label>
-            <label className="flex flex-col gap-1 text-sm"><span>Spécialité</span><select disabled={saving} value={discipline} onChange={(event) => { setLoading(true); setPayload(null); setDiscipline(event.target.value as Discipline | ""); }} className={selectClass}>
+            <label className="flex min-w-0 max-w-full flex-col gap-1 text-sm"><span>Spécialité</span><select disabled={saving} value={discipline} onChange={(event) => { setLoading(true); setPayload(null); setDiscipline(event.target.value as Discipline | ""); }} className={selectClass}>
               <option value="">Toutes · classement général</option>
               {Object.entries(DISCIPLINES).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
             </select></label>
-            <label className="flex flex-col gap-1 text-sm"><span>Catégorie</span><select disabled={saving} value={category} onChange={(event) => { setLoading(true); setPayload(null); setCategory(event.target.value as Category | ""); }} className={selectClass}>
+            <label className="flex min-w-0 max-w-full flex-col gap-1 text-sm"><span>Catégorie</span><select disabled={saving} value={category} onChange={(event) => { setLoading(true); setPayload(null); setCategory(event.target.value as Category | ""); }} className={selectClass}>
               <option value="">Toutes les catégories</option>
               {Object.entries(CATEGORIES).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
             </select></label>
-            <button onClick={() => void refresh()} disabled={loading || saving} className={`${selectClass} self-end disabled:opacity-50`}>Actualiser</button>
+            <button onClick={() => void refresh()} disabled={loading || saving} className="self-end rounded-lg border border-[#62738A] bg-[#2F3F54] px-3 py-3 text-white disabled:opacity-50">Actualiser</button>
           </div>
 
-          <div className="flex gap-2" aria-label="Vues du biathlon">
+          <div className="flex flex-wrap gap-2" aria-label="Vues du biathlon">
             <button aria-pressed={tab === "races"} onClick={() => setTab("races")} className={`rounded-lg px-5 py-3 font-semibold ${tab === "races" ? "bg-[#D8AA82] text-[#172536]" : "bg-[#2F3F54]"}`}>Courses et pronostics</button>
             <button aria-pressed={tab === "ranking"} onClick={() => setTab("ranking")} className={`rounded-lg px-5 py-3 font-semibold ${tab === "ranking" ? "bg-[#D8AA82] text-[#172536]" : "bg-[#2F3F54]"}`}>Classement</button>
           </div>
@@ -142,15 +149,44 @@ function BiathlonContent() {
           {loading ? <p role="status" className="py-8 text-slate-300">Chargement du biathlon…</p> : payload && <>
             {payload.isAdmin && <BiathlonIbuPanel health={payload.ibu} setupRequired={payload.ibuSetupRequired} season={season} now={now} onRefresh={refresh} />}
             {tab === "races" ? (
-              visibleRaces.length ? <div className="grid items-start gap-5 lg:grid-cols-2">
-                {visibleRaces.map((race) => {
+              visibleRaces.length ? <div className="min-w-0 space-y-6">
+                {upcomingRaces.length > 0 && <section className="min-w-0 space-y-4" aria-labelledby="upcoming-races-title">
+                  <h2 id="upcoming-races-title" className="text-xl font-bold">Prochaines courses</h2>
+                  <div className="grid min-w-0 grid-cols-1 items-start gap-5 lg:grid-cols-2">
+                    {(showAllUpcoming ? upcomingRaces : upcomingRaces.slice(0, 6)).map((race) => {
+                      const prediction = predictions.get(race.id);
+                      return <BiathlonRaceCard key={`${race.id}:${prediction?.picks.join(",") ?? ""}`} race={race} prediction={prediction}
+                        now={now} saving={saving} participants={payload.participation?.races[race.id] ?? (payload.participation ? 0 : undefined)} onSave={(raceId, picks) => mutate({ action: "save", raceId, picks })} />;
+                    })}
+                  </div>
+                  {upcomingRaces.length > 6 && <button aria-expanded={showAllUpcoming} onClick={() => setShowAllUpcoming(!showAllUpcoming)} className="max-w-full rounded-lg border border-[#D8AA82] px-4 py-3 text-sm font-semibold text-[#E5C4A8]">
+                    {showAllUpcoming ? "Afficher seulement les 6 prochaines courses" : `Voir tout le calendrier (${upcomingRaces.length} courses à venir)`}
+                  </button>}
+                </section>}
+                {currentRaces.length > 0 && <section className="min-w-0 space-y-4" aria-labelledby="current-races-title">
+                  <h2 id="current-races-title" className="text-xl font-bold">Courses en cours · résultats en attente</h2>
+                  <div className="grid min-w-0 grid-cols-1 items-start gap-5 lg:grid-cols-2">
+                {currentRaces.map((race) => {
                   const prediction = predictions.get(race.id);
                   return <BiathlonRaceCard key={`${race.id}:${prediction?.picks.join(",") ?? ""}`} race={race} prediction={prediction}
                     now={now} saving={saving} participants={payload.participation?.races[race.id] ?? (payload.participation ? 0 : undefined)} onSave={(raceId, picks) => mutate({ action: "save", raceId, picks })} />;
                 })}
-              </div> : <p className="rounded-xl border border-[#42536A] p-6 text-slate-300">Aucune course publiée pour cette sélection. Les courses apparaîtront dès leur ouverture par un administrateur.</p>
+                  </div>
+                </section>}
+                {pastRaces.length > 0 && <details className="min-w-0 rounded-xl border border-[#42536A] p-4"
+                  onToggle={(event) => setShowHistory(event.currentTarget.open)}>
+                  <summary className="cursor-pointer font-semibold text-[#E5C4A8]">Historique des épreuves terminées ou annulées ({pastRaces.length})</summary>
+                  {showHistory && <div className="mt-4 grid min-w-0 grid-cols-1 items-start gap-5 lg:grid-cols-2">
+                    {pastRaces.map((race) => {
+                      const prediction = predictions.get(race.id);
+                      return <BiathlonRaceCard key={`${race.id}:${prediction?.picks.join(",") ?? ""}`} race={race} prediction={prediction}
+                        now={now} saving={saving} participants={payload.participation?.races[race.id] ?? (payload.participation ? 0 : undefined)} onSave={(raceId, picks) => mutate({ action: "save", raceId, picks })} />;
+                    })}
+                  </div>}
+                </details>}
+              </div> : <p className="rounded-xl border border-[#42536A] p-6 text-slate-300">Aucune course au calendrier pour cette sélection.</p>
             ) : (
-              <section className="overflow-x-auto rounded-xl border border-[#42536A] bg-[#2F3F54] p-4">
+              <section className="min-w-0 max-w-full overflow-x-auto rounded-xl border border-[#42536A] bg-[#2F3F54] p-4">
                 <h2 className="mb-4 text-xl font-bold">{discipline ? DISCIPLINES[discipline] : "Classement général"} · {season}{category ? ` · ${CATEGORIES[category]}` : ""}</h2>
                 {payload.ranking.length ? <table className="w-full text-left text-sm">
                   <caption className="sr-only">Classement des joueurs de biathlon</caption>

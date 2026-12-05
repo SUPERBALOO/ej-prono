@@ -8,7 +8,7 @@ export type AdminAction =
   | { action: "open" | "cancel"; raceId: string }
   | { action: "settle"; raceId: string; results: { competitor_id: string; rank: number | null }[] };
 
-const fieldClass = "w-full rounded-lg border border-[#62738A] bg-[#1E3047] p-3 text-white";
+const fieldClass = "min-w-0 w-full max-w-full rounded-lg border border-[#62738A] bg-[#1E3047] p-3 text-white";
 const buttonClass = "rounded-lg bg-[#D8AA82] px-4 py-3 font-bold text-[#172536] disabled:opacity-50";
 
 function ResultForm({ race, busy, run }: { race: Race; busy: boolean; run: (action: AdminAction) => Promise<void> }) {
@@ -77,7 +77,7 @@ export default function BiathlonAdminPanel({ season, races, now, onAction }: {
     <details className="rounded-2xl border border-[#62738A] bg-[#2F3F54] p-5">
       <summary className="cursor-pointer text-lg font-bold text-[#E5C4A8]">Administration du biathlon</summary>
       <p className="mt-4 text-sm text-slate-300">Créer une course, renseigner les rangs de sa spécialité, vérifier puis ouvrir les pronostics. Les cotes deviennent immuables à l’ouverture.</p>
-      <form onSubmit={create} className="mt-5 grid gap-4 sm:grid-cols-2">
+      <form onSubmit={create} className="mt-5 grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
         <label className="space-y-2"><span>Nom de la course</span><input name="name" required maxLength={200} placeholder="Étape · sprint hommes" className={fieldClass} /></label>
         <label className="space-y-2"><span>Départ (heure locale du navigateur)</span><input name="starts_at" required type="datetime-local" className={fieldClass} /></label>
         <label className="space-y-2"><span>Spécialité</span><select value={discipline} className={fieldClass} onChange={(event) => {

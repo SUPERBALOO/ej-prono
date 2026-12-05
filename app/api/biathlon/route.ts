@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { CATEGORIES, DISCIPLINES, seasonAt, validSeason, validateRaceInput } from "@/lib/biathlon";
 import { BiathlonError, biathlonFailure, biathlonSession } from "@/lib/biathlonServer";
 import { IBU_HEALTH_COLUMNS } from "@/lib/syncIbu";
+import { getBiathlonParticipation } from "@/lib/biathlonParticipation";
 
 export async function GET(request: Request) {
   try {
@@ -14,20 +15,25 @@ export async function GET(request: Request) {
     if (discipline && !Object.hasOwn(DISCIPLINES, discipline)) throw new BiathlonError("Spécialité inconnue.");
     if (category && !Object.hasOwn(CATEGORIES, category)) throw new BiathlonError("Catégorie inconnue.");
 
-    let query = db.from("biathlon_races")
+    const query = db.from("biathlon_races")
       .select("*,entries:biathlon_entries(competitor_id,name,nation,specialty_rank,odds,result_rank)")
       .eq("season", season).order("starts_at").limit(300);
-    if (!isAdmin) query = query.neq("status", "draft");
     const [races, predictions, rankings, ibu, participation] = await Promise.all([
       query,
       db.from("biathlon_predictions").select("race_id,picks,race:biathlon_races!inner(season)").eq("user_id", user.id).eq("race.season", season),
       db.rpc("biathlon_ranking", { p_season: season, p_discipline: discipline, p_category: category }),
       isAdmin ? db.from("biathlon_ibu_state").select(IBU_HEALTH_COLUMNS).eq("id", true).single() : Promise.resolve({ data: null, error: null }),
-      db.rpc("biathlon_participation", { p_season: season }),
+      getBiathlonParticipation(db, season).then((data) => ({ data })).catch(() => {
+        console.error("Comptage des participants biathlon indisponible");
+        return { data: null };
+      }),
     ]);
     for (const result of [races, predictions, rankings]) if (result.error) throw result.error;
-    return Response.json({ races: races.data, predictions: predictions.data, ranking: rankings.data, isAdmin, userId: user.id,
-      ibu: ibu.data, ibuSetupRequired: isAdmin && !!ibu.error, participation: participation.error ? null : participation.data }, {
+    const visibleRaces = (races.data ?? []).filter((race) => isAdmin || race.status !== "draft" ||
+      (race.ibu_race_id && Date.parse(race.starts_at) > Date.now())).map((race) =>
+        !isAdmin && race.status === "draft" ? { ...race, entries: [] } : race);
+    return Response.json({ races: visibleRaces, predictions: predictions.data, ranking: rankings.data, isAdmin, userId: user.id,
+      ibu: ibu.data, ibuSetupRequired: isAdmin && !!ibu.error, participation: participation.data }, {
       headers: { "Cache-Control": "private, no-store" },
     });
   } catch (error) { return biathlonFailure(error); }
